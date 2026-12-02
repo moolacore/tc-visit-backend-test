@@ -16,6 +16,8 @@
     "seed:demo": "node AuthService/src/seedDemoAccounts.js",
     "reset:demo": "node AuthService/src/resetDemoAccounts.js",
     "import:rwanda-territories:preview": "node scripts/import-rwanda-territories.js",
-    "import:rwanda-territories": "node scripts/import-rwanda-territories.js --apply"
+    "import:rwanda-territories": "node scripts/import-rwanda-territories.js --apply",
+    "reconcile:rwanda-territories:preview": "node scripts/reconcile-rwanda-district-sectors.js",
+    "reconcile:rwanda-territories": "node scripts/reconcile-rwanda-district-sectors.js --apply"
   }
 }
