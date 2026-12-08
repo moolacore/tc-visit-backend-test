@@ -2014,6 +2014,10 @@ router.get('/movements', authenticateToken, requireRole('ADMIN'), async (req, re
     const uniqueAgentCount = (events) => new Set(events
       .map((event) => String(event.agentId || event.agentNumber || '').trim().toLocaleLowerCase())
       .filter(Boolean)).size;
+    const transferCompletedRows = transferRows.filter((event) => event.status === 'COMPLETED');
+    const transferAwaitingRows = transferRows.filter((event) => event.status === 'PENDING');
+    const tcRelocationCompletedRows = tcRelocationRows.filter((event) => ['APPROVED', 'COMPLETED'].includes(event.status));
+    const tcRelocationAwaitingRows = tcRelocationRows.filter((event) => event.status === 'PENDING');
     const transferRequests = transferRows.length;
     const transfersCompleted = transferRows.filter((event) => event.status === 'COMPLETED').length;
     const transfersAccepted = transfersCompleted + transferRows.filter((event) => event.status === 'ACCEPTED_GPS_PENDING').length;
@@ -2032,6 +2036,8 @@ router.get('/movements', authenticateToken, requireRole('ADMIN'), async (req, re
       summary: {
         transferRequests,
         transferAgents: uniqueAgentCount(transferRows),
+        transferCompletedAgents: uniqueAgentCount(transferCompletedRows),
+        transferAwaitingReviewAgents: uniqueAgentCount(transferAwaitingRows),
         transfersAccepted,
         transfersCompleted,
         transfersAwaitingReview,
@@ -2040,6 +2046,8 @@ router.get('/movements', authenticateToken, requireRole('ADMIN'), async (req, re
         relocationRequests: relocationRequestCount,
         relocationsIncludingVenueAssignments: tcRelocationRows.length,
         tcRelocationAgents: uniqueAgentCount(tcRelocationRows),
+        tcRelocationCompletedAgents: uniqueAgentCount(tcRelocationCompletedRows),
+        tcRelocationAwaitingReviewAgents: uniqueAgentCount(tcRelocationAwaitingRows),
         venueAssignments: venueAssignmentCount,
         relocationsApproved,
         relocationsRejected,
