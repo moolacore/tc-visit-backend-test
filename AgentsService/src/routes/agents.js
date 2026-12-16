@@ -501,7 +501,7 @@ async function getIremboWhatsAppGroups(req, areaType) {
   const keysByArea = new Map(areas.map((area) => [area.id, iremboWhatsAppKeys(areaType, area.id)]));
   const [agents, configs] = await Promise.all([
     prisma.agent.findMany({
-      where: { [field]: { in: areas.map(({ id }) => id) }, status: 'ACTIVE', isOnHold: false },
+      where: { [field]: { in: areas.map(({ id }) => id) }, status: 'ACTIVE', isOnHold: false, isDemo: false },
       select: { id: true, agentId: true, name: true, phoneNumber: true, [field]: true },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
     }),
@@ -923,7 +923,7 @@ router.get('/sector-groups', authenticateToken, requireTerritoryAccess, requireR
     const sectorIds = sectors.map(({ id }) => id);
     const [agents, configs] = await Promise.all([
       sectorIds.length ? prisma.agent.findMany({
-        where: { sectorId: { in: sectorIds }, status: 'ACTIVE', isOnHold: false },
+        where: { sectorId: { in: sectorIds }, status: 'ACTIVE', isOnHold: false, isDemo: false },
         select: { id: true, agentId: true, name: true, phoneNumber: true, sectorId: true },
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
       }) : [],
@@ -997,7 +997,7 @@ router.put('/sector-groups/:sectorId', authenticateToken, requireTerritoryAccess
     await logAction(req.user.id, result.action, 'Territory', sector.id, { sectorName: sector.name }, req);
     if (!result.inviteUrl) return res.json({ sectorId: sector.id, inviteUrl: '', inviteDelivery: null });
     const sectorAgents = await prisma.agent.findMany({
-      where: { sectorId: sector.id, status: 'ACTIVE', isOnHold: false },
+      where: { sectorId: sector.id, status: 'ACTIVE', isOnHold: false, isDemo: false },
       select: { id: true, agentId: true, name: true, phoneNumber: true },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
     });
@@ -1045,7 +1045,7 @@ router.post('/sector-groups/:sectorId/create', authenticateToken, requireTerrito
     if (!sector) return res.status(404).json({ error: 'This sector is not in your assigned districts.' });
 
     const agents = await prisma.agent.findMany({
-      where: { sectorId: sector.id, status: 'ACTIVE', isOnHold: false },
+      where: { sectorId: sector.id, status: 'ACTIVE', isOnHold: false, isDemo: false },
       select: { id: true, phoneNumber: true },
       orderBy: [{ id: 'asc' }],
     });
@@ -1442,6 +1442,7 @@ router.get('/location-roster.csv', authenticateToken, requireRole('ADMIN', 'MANA
     let cursor;
     while (!res.destroyed) {
       const batch = await prisma.agent.findMany({
+        where: { isDemo: false },
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
         take: 500,
         orderBy: { id: 'asc' },
@@ -1483,7 +1484,8 @@ router.get('/', authenticateToken, requireTerritoryAccess, async (req, res) => {
   const requestedLimit = Number.parseInt(req.query.limit, 10);
   const safePage = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const limit = Number.isSafeInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 100) : 25;
-  const where = {};
+  const includeDemoAgents = req.user.role === 'TC' && String(req.query.includeDemoAgents || '').toLowerCase() === 'true';
+  const where = includeDemoAgents ? {} : { isDemo: false };
 
   if (req.query.status) where.status = req.query.status;
   const requestedTerritoryId = String(req.query.territoryId || '').trim();
@@ -1556,7 +1558,11 @@ router.get('/', authenticateToken, requireTerritoryAccess, async (req, res) => {
   if (req.user.role === 'CHAMPION') where.championId = req.user.id;
 
   try {
-    const counts = await prisma.agent.groupBy({ by: ['status', 'locationVerified'], where, _count: { _all: true } });
+    const summaryWhere = { ...where, isDemo: false };
+    const [counts, listedTotal] = await Promise.all([
+      prisma.agent.groupBy({ by: ['status', 'locationVerified'], where: summaryWhere, _count: { _all: true } }),
+      prisma.agent.count({ where }),
+    ]);
     const summary = counts.reduce((result, group) => {
       const count = group._count._all;
       result.total += count;
@@ -1564,7 +1570,8 @@ router.get('/', authenticateToken, requireTerritoryAccess, async (req, res) => {
       if (group.locationVerified) result.locationVerified += count;
       return result;
     }, { total: 0, active: 0, locationVerified: 0 });
-    const { total, active: activeCount, locationVerified: verifiedCount } = summary;
+    const { total: realAgentTotal, active: activeCount, locationVerified: verifiedCount } = summary;
+    const total = includeDemoAgents ? listedTotal : realAgentTotal;
     const pages = Math.ceil(total / limit);
     const page = Math.min(safePage, Math.max(pages, 1));
     const agents = await prisma.agent.findMany({
@@ -1575,6 +1582,7 @@ router.get('/', authenticateToken, requireTerritoryAccess, async (req, res) => {
       select: {
         id: true, agentId: true, name: true, phoneNumber: true, businessName: true, venue: true, address: true,
         status: true, territoryId: true, sectorId: true, cellId: true, villageId: true,
+        isDemo: true,
         registeredLatitude: true, registeredLongitude: true, gpsAccuracy: true, locationVerified: true,
         firstVisitLocationCapturedAt: true, firstVisitCompletedAt: true,
         territory: { select: { id: true, name: true } },
@@ -1614,7 +1622,7 @@ router.get('/', authenticateToken, requireTerritoryAccess, async (req, res) => {
       page,
       limit,
       pages,
-      summary: { active: activeCount, locationVerified: verifiedCount },
+      summary: { total: realAgentTotal, active: activeCount, locationVerified: verifiedCount },
     });
   } catch (error) {
     console.error('List agents error:', error);
@@ -1631,6 +1639,7 @@ router.get('/offline-pack', authenticateToken, requireTerritoryAccess, requireRo
         where: {
           status: 'ACTIVE',
           isOnHold: false,
+          isDemo: false,
           OR: [
             { territoryId: { in: territoryIds } },
             { transfers: { some: { recipientTcId: req.user.id, status: 'PENDING', toTerritoryId: { in: territoryIds } } } },
@@ -1714,7 +1723,7 @@ router.post('/', authenticateToken, requireTerritoryAccess, requireRole('ADMIN',
     if (hasLatitude && (!Number.isFinite(Number(req.body.registeredLatitude)) || Number(req.body.registeredLatitude) < -90 || Number(req.body.registeredLatitude) > 90 || !Number.isFinite(Number(req.body.registeredLongitude)) || Number(req.body.registeredLongitude) < -180 || Number(req.body.registeredLongitude) > 180 || !Number.isFinite(Number(req.body.gpsAccuracy)) || Number(req.body.gpsAccuracy) > 20)) {
       return res.status(400).json({ error: 'Agent GPS must be captured with accuracy of 20 metres or better.' });
     }
-    const { nationalId, nextOfKinName, nextOfKinPhone, nationalIdEncrypted, nextOfKinNameEncrypted, nextOfKinPhoneEncrypted, ...agentFields } = req.body;
+    const { nationalId, nextOfKinName, nextOfKinPhone, nationalIdEncrypted, nextOfKinNameEncrypted, nextOfKinPhoneEncrypted, isDemo: _isDemo, ...agentFields } = req.body;
     const agent = await prisma.agent.create({
       data: {
         ...agentFields,
@@ -1726,6 +1735,7 @@ router.post('/', authenticateToken, requireTerritoryAccess, requireRole('ADMIN',
         registeredLongitude: hasLongitude ? Number(req.body.registeredLongitude) : null,
         gpsAccuracy: hasLatitude ? Number(req.body.gpsAccuracy) : null,
         locationVerified: hasLatitude,
+        isDemo: false,
         createdById: req.user.id,
       }
     });
@@ -2413,9 +2423,43 @@ router.post('/:id/location/capture', authenticateToken, requireTerritoryAccess, 
     if (agent.firstVisitCompletedAt && !needsLocationCapture && !pendingTransfer) return res.status(409).json({ error: 'This agent already has a verified location. Request an administrator-approved relocation before changing it.' });
     if (outgoingTransfer && !pendingTransfer) return res.status(409).json({ error: 'This agent is awaiting the destination coordinator. You cannot record their first-visit location.' });
     if (!isAssignedHere && !pendingTransfer) return res.status(403).json({ error: 'This district is outside your assigned territories.' });
+    const { latitude, longitude, accuracy } = req.body;
+    const gpsFieldsAbsent = latitude == null && longitude == null && accuracy == null;
+    if (agent.isDemo && gpsFieldsAbsent) {
+      const currentAddress = await areaAddress({ territoryId, sectorId, cellId, villageId });
+      const updated = await prisma.$transaction(async (tx) => {
+        await advisoryTransactionLock(tx, agent.id, 'AGENT_MOVE');
+        const currentAgent = await tx.agent.findUnique({ where: { id: agent.id }, select: {
+          isDemo: true, territoryId: true, sectorId: true, cellId: true, villageId: true, venue: true,
+          registeredLatitude: true, registeredLongitude: true, gpsAccuracy: true, locationVerified: true,
+          firstVisitLocationCapturedAt: true, firstVisitCompletedAt: true,
+        } });
+        if (!currentAgent?.isDemo || currentAgent.territoryId !== agent.territoryId || currentAgent.sectorId !== agent.sectorId || currentAgent.cellId !== agent.cellId || currentAgent.villageId !== agent.villageId || currentAgent.venue !== agent.venue || currentAgent.registeredLatitude !== agent.registeredLatitude || currentAgent.registeredLongitude !== agent.registeredLongitude || currentAgent.firstVisitCompletedAt?.getTime() !== agent.firstVisitCompletedAt?.getTime()) {
+          const conflict = new Error('The demo-agent record changed while its location details were being saved. Reload it and try again.');
+          conflict.statusCode = 409;
+          throw conflict;
+        }
+        const changed = await tx.agent.updateMany({
+          where: { id: agent.id, isDemo: true, territoryId: agent.territoryId },
+          data: {
+            territoryId, sectorId, cellId, villageId, venue, address: currentAddress,
+            registeredLatitude: null, registeredLongitude: null, gpsAccuracy: null, locationVerified: false,
+          },
+        });
+        if (!changed.count) {
+          const conflict = new Error('The demo-agent record changed while its location details were being saved. Reload it and try again.');
+          conflict.statusCode = 409;
+          throw conflict;
+        }
+        return tx.agent.findUnique({ where: { id: agent.id }, include: { territory: true, sector: true, cell: true, village: true } });
+      }, { maxWait: 10000, timeout: 15000 });
+      await logAction(req.user.id, 'SAVE_DEMO_AGENT_LOCATION_DETAILS', 'Agent', agent.id, {
+        territoryId, sectorId, cellId, villageId, venue, gpsCaptured: false,
+      }, req);
+      return res.json(updated);
+    }
     const sameCapture = agent.territoryId === territoryId && agent.sectorId === sectorId && agent.cellId === cellId && agent.villageId === villageId
       && agent.registeredLatitude != null && agent.registeredLongitude != null && agent.locationVerified;
-    const { latitude, longitude, accuracy } = req.body;
     const lat = latitude; const lon = longitude; const gpsAccuracy = accuracy;
     if (typeof lat !== 'number' || !Number.isFinite(lat) || lat < -90 || lat > 90 || typeof lon !== 'number' || !Number.isFinite(lon) || lon < -180 || lon > 180 || typeof gpsAccuracy !== 'number' || !Number.isFinite(gpsAccuracy) || gpsAccuracy < 0 || gpsAccuracy > 20) {
       return res.status(400).json({ error: 'A precise GPS reading with accuracy of 20 metres or better is required. Move to an open area and try again.' });
@@ -2596,6 +2640,7 @@ router.put('/:id', authenticateToken, requireRole('ADMIN', 'MANAGER'), async (re
   try {
     const {
       registeredLatitude, registeredLongitude, gpsAccuracy, locationVerified,
+      isDemo: _isDemo,
       reason: relocationReason,
       nationalId, nextOfKinName, nextOfKinPhone,
       nationalIdEncrypted, nextOfKinNameEncrypted, nextOfKinPhoneEncrypted,
