@@ -9,6 +9,7 @@ const { decryptPii, encryptPii } = require('../../../shared/pii');
 const { advisoryTransactionLock } = require('../../../shared/advisory-locks');
 const { isTransferRecipientExcluded } = require('../../../shared/transfer-routing');
 const { isOfficialDistrictSector } = require('../../../shared/rwanda-territories');
+const { parseChecklistSchema } = require('../../../shared/checklist');
 const { coverageState, kigaliDateKey, latestQualifiedVisits } = require('../../../shared/visit-coverage');
 
 const queryIds = (value) => (Array.isArray(value) ? value : value ? [value] : []).map(String).filter(Boolean);
@@ -1633,6 +1634,9 @@ router.get('/', authenticateToken, requireTerritoryAccess, async (req, res) => {
 
 router.get('/offline-pack', authenticateToken, requireTerritoryAccess, requireRole('TC'), async (req, res) => {
   try {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
     const territoryIds = req.user.assignedTerritories || [];
     const [agents, geofence, checklist, territories] = await Promise.all([
       prisma.agent.findMany({
@@ -1684,11 +1688,7 @@ router.get('/offline-pack', authenticateToken, requireTerritoryAccess, requireRo
       ...agent,
       ...coverageState(lastQualifiedVisitByAgent.get(agent.id)),
     }));
-    let checklistSchema = [];
-    if (checklist?.value) {
-      const parsed = JSON.parse(checklist.value);
-      checklistSchema = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.questions) ? parsed.questions : [];
-    }
+    const checklistSchema = parseChecklistSchema(checklist?.value);
     res.json({
       userId: req.user.id,
       downloadedAt: new Date().toISOString(),
