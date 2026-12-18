@@ -3,7 +3,6 @@ const router = express.Router();
 const prisma = require('../utils/prisma');
 const { authenticateToken, requireRole } = require('../middleware/auth');
 const { COMPLETED_VISIT_STATUSES, ACCEPTED_LOCATION_STATUSES, coverageState, latestQualifiedVisits } = require('../../../shared/visit-coverage');
-const { isOfficialTerritoryPath } = require('../../../shared/rwanda-territory-catalog');
 const reportsRouter = require('./reports');
 
 const COMPLETED_STATUSES = COMPLETED_VISIT_STATUSES;
@@ -657,7 +656,6 @@ router.get('/explorer', authenticateToken, requireRole('ADMIN', 'MANAGER', 'TC')
     } else {
       nodes = await prisma.territory.findMany({ where: { parentId: selected.id, isActive: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, type: true, parentId: true } });
       if (req.user.role === 'TC') nodes = nodes.filter((node) => node.type !== 'DISTRICT' || districtIds.has(node.id));
-      nodes = nodes.filter((node) => isOfficialTerritoryPath([...breadcrumbs, node]));
     }
 
     const districtIdList = [...districtIds];
@@ -864,7 +862,7 @@ router.get('/daily-workload', authenticateToken, requireRole('TC'), async (req, 
     const fieldStartDate = await fieldOperationsStartDate();
     const districts = await accessibleDistricts(req.user);
     const districtIds = districts.map(({ id }) => id);
-    if (!districtIds.length) return res.json({ date: today, isWorkday: isFieldWeekday(today), dailyTarget: 0, completedToday: 0, carryOver: 0, requiredToday: 0, dueCount: 0, dueAgents: [], rosterCount: 0, coverageRemaining: 0 });
+    if (!districtIds.length) return res.json({ date: today, isWorkday: isFieldWeekday(today), dailyTarget: 0, minimumAgentsPerFieldDay: 0, completedToday: 0, carryOver: 0, requiredToday: 0, dueCount: 0, dueAgents: [], rosterCount: 0, coverageRemaining: 0 });
     const agents = await combinedPlanningRoster(req.user, districts);
     const visitIndex = planningVisitIndex(agents, 'COMBINED');
     const quarterStart = addMonthsToDateKey(today, -3);
@@ -900,7 +898,8 @@ router.get('/daily-workload', authenticateToken, requireRole('TC'), async (req, 
       carryOver = Math.max(0, carryOver + required - completed);
     }
     const isWorkday = isFieldWeekday(today);
-    const dailyTarget = isWorkday ? minimumDailyTarget(agents.length, quarterFieldDays(today).days) : 0;
+    const minimumAgentsPerFieldDay = minimumDailyTarget(agents.length, quarterFieldDays(today).days);
+    const dailyTarget = isWorkday ? minimumAgentsPerFieldDay : 0;
     const completedToday = agentsByDate.get(today)?.size || 0;
     const requiredToday = dailyTarget + carryOver;
     const remainingTarget = Math.max(0, requiredToday - completedToday);
@@ -922,7 +921,7 @@ router.get('/daily-workload', authenticateToken, requireRole('TC'), async (req, 
       preferredNetwork: agent.preferredNetwork || 'IREMBO',
     }));
     res.json({
-      date: today, isWorkday, dailyTarget, completedToday, carryOver, requiredToday,
+      date: today, isWorkday, dailyTarget, minimumAgentsPerFieldDay, completedToday, carryOver, requiredToday,
       remainingTarget, dueCount: dueWithNetworkIds.length, dueAgents: dueWithNetworkIds,
       rosterCount, coverageRemaining: agents.filter((agent) => !(coverageByAgent.get(agent.id)?.visitedInCoverage)).length,
       coverageWindowEnd: quarterFieldDays(today).end,
