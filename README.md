@@ -30,3 +30,7 @@ The `seed:demo-gasabo-agents` command creates three clearly labeled demo agents 
 - `compose.yaml` and the service Dockerfiles build the backend independently of the frontend.
 
 To build locally without Compose, install the backend root dependencies and each service's dependencies from this folder, then generate the Prisma client and apply migrations with `npx prisma migrate deploy`. For a complete local stack, Docker Compose is the simplest run path.
+
+## Macye Macye Phone Distribution
+
+The Macye Macye module tracks individual phones, stock receipts, user transfers, agent allocations, and externally reported sales. The service runs as `phone-distribution-service` on port 3005 and is exposed through `/api/v1/phone-distribution`. See `PhoneDistributionService/README.md` for roles, workflows, integration contracts, and deployment details.
