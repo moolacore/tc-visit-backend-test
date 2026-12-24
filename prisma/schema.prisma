@@ -89,34 +89,6 @@ enum VisitNetwork {
   COMBINED
 }
 
-enum IssueStatus {
-  NEW
-  IN_PROGRESS
-  WAITING
-  ESCALATED
-  RESOLVED
-  REJECTED
-  CLOSED
-}
-
-enum IssueCategory {
-  REQUEST
-  MATERIALS
-  PAYMENT
-  DEVICE
-  ACCOUNT
-  TRAINING
-  COMPLAINT
-  OTHER
-}
-
-enum IssuePriority {
-  LOW
-  NORMAL
-  HIGH
-  URGENT
-}
-
 enum SyncStatus {
   SYNCED
   PENDING
@@ -141,51 +113,54 @@ enum PhoneTransferStatus {
   EXPIRED
 }
 
+enum PhoneSaleNotificationStatus {
+  RECEIVED
+  PROCESSED
+  DUPLICATE
+  REJECTED
+}
+
 model User {
-  id                               String                   @id @default(uuid()) @db.Uuid
-  username                         String                   @unique
-  email                            String                   @unique
-  passwordHash                     String
-  mustChangePassword               Boolean                  @default(false)
-  passwordResetExpiresAt           DateTime?
-  tokenVersion                     Int                      @default(0)
-  role                             Role
-  firstName                        String
-  lastName                         String
-  phoneNumber                      String?
-  gender                           String?                  @db.VarChar(30)
-  educationLevel                   String?                  @db.VarChar(100)
-  nationalIdEncrypted              String?                  @db.Text
-  isActive                         Boolean                  @default(true)
-  lastLogin                        DateTime?
-  createdAt                        DateTime                 @default(now())
-  updatedAt                        DateTime                 @updatedAt
-  tcTerritoryAssignments           TcTerritoryAssignment[]  @relation("TcToAssignment")
-  tcTerritoryAssignmentsAssignedBy TcTerritoryAssignment[]  @relation("AssignedBy")
-  visitPlans                       VisitPlan[]              @relation("VisitPlanTc")
-  agentsCreated                    Agent[]                  @relation("AgentCreatedBy")
-  championAgents                   Agent[]                  @relation("AgentChampion")
-  agentLocationsRecorded           AgentLocation[]          @relation("AgentLocationRecordedBy")
-  visits                           Visit[]                  @relation("VisitTc")
-  visitsLocationReviewed           Visit[]                  @relation("VisitLocationReviewer")
-  adminInboxStates                 AdminInboxRequestState[]
-  fieldWorkdayFollowUps            FieldWorkdayFollowUp[]   @relation("FieldWorkdayFollowUpTc")
-  fieldWorkdayReviews              FieldWorkdayFollowUp[]   @relation("FieldWorkdayFollowUpReviewer")
-  auditLogs                        AuditLog[]               @relation("AuditLogUser")
-  systemConfigsUpdated             SystemConfig[]           @relation("ConfigUpdatedBy")
-  requestedAgentTransfers          AgentTransfer[]          @relation("AgentTransferRequester")
-  receivedAgentTransfers           AgentTransfer[]          @relation("AgentTransferRecipient")
-  relocationRequestsCreated        AgentRelocationRequest[] @relation("RelocationRequestCreator")
-  relocationRequestsReviewed       AgentRelocationRequest[] @relation("RelocationRequestReviewer")
-  moolaRelocationsCreated          MoolaRelocationRequest[] @relation("MoolaRelocationCreator")
-  moolaRelocationsReviewed         MoolaRelocationRequest[] @relation("MoolaRelocationReviewer")
-  requestedMoolaTransfers          MoolaAgentTransfer[]     @relation("MoolaTransferRequester")
-  receivedMoolaTransfers           MoolaAgentTransfer[]     @relation("MoolaTransferRecipient")
-  movementNotices                  AgentMovementNotice[]    @relation("MovementNoticeRecipient")
-  issuesReported                   Issue[]                  @relation("IssueReporter")
-  issuesAssigned                   Issue[]                  @relation("IssueAssignee")
-  issueComments                    IssueComment[]           @relation("IssueCommentAuthor")
-  issueAssignments                 IssueComment[]           @relation("IssueCommentAssignee")
+  id                                 String                    @id @default(uuid()) @db.Uuid
+  username                           String                    @unique
+  email                              String                    @unique
+  passwordHash                       String
+  mustChangePassword                 Boolean                   @default(false)
+  passwordResetExpiresAt             DateTime?
+  tokenVersion                       Int                       @default(0)
+  role                               Role
+  firstName                          String
+  lastName                           String
+  phoneNumber                        String?
+  gender                             String?                   @db.VarChar(30)
+  educationLevel                     String?                   @db.VarChar(100)
+  nationalIdEncrypted                String?                   @db.Text
+  isActive                           Boolean                   @default(true)
+  lastLogin                          DateTime?
+  createdAt                          DateTime                  @default(now())
+  updatedAt                          DateTime                  @updatedAt
+  tcTerritoryAssignments             TcTerritoryAssignment[]   @relation("TcToAssignment")
+  tcTerritoryAssignmentsAssignedBy   TcTerritoryAssignment[]   @relation("AssignedBy")
+  visitPlans                         VisitPlan[]               @relation("VisitPlanTc")
+  agentsCreated                      Agent[]                   @relation("AgentCreatedBy")
+  championAgents                     Agent[]                   @relation("AgentChampion")
+  agentLocationsRecorded             AgentLocation[]           @relation("AgentLocationRecordedBy")
+  visits                             Visit[]                   @relation("VisitTc")
+  visitsLocationReviewed             Visit[]                   @relation("VisitLocationReviewer")
+  fieldWorkdayFollowUps              FieldWorkdayFollowUp[]    @relation("FieldWorkdayFollowUpTc")
+  fieldWorkdayReviews                FieldWorkdayFollowUp[]    @relation("FieldWorkdayFollowUpReviewer")
+  auditLogs                          AuditLog[]                @relation("AuditLogUser")
+  systemConfigsUpdated               SystemConfig[]            @relation("ConfigUpdatedBy")
+  requestedAgentTransfers            AgentTransfer[]           @relation("AgentTransferRequester")
+  receivedAgentTransfers             AgentTransfer[]           @relation("AgentTransferRecipient")
+  relocationRequestsCreated          AgentRelocationRequest[]  @relation("RelocationRequestCreator")
+  relocationRequestsReviewed         AgentRelocationRequest[]  @relation("RelocationRequestReviewer")
+  moolaRelocationsCreated            MoolaRelocationRequest[]  @relation("MoolaRelocationCreator")
+  moolaRelocationsReviewed           MoolaRelocationRequest[]  @relation("MoolaRelocationReviewer")
+  requestedMoolaTransfers            MoolaAgentTransfer[]      @relation("MoolaTransferRequester")
+  receivedMoolaTransfers             MoolaAgentTransfer[]      @relation("MoolaTransferRecipient")
+  movementNotices                    AgentMovementNotice[]     @relation("MovementNoticeRecipient")
+  adminInboxStates                   AdminInboxRequestState[]
   phoneModelsCreated                 PhoneModel[]              @relation("PhoneModelCreator")
   phoneReceiptsReceived              PhoneReceipt[]            @relation("PhoneReceiptReceiver")
   phonesHeld                         Phone[]                   @relation("PhoneUserHolder")
@@ -203,87 +178,36 @@ model User {
   phoneChampionAssignmentsCreated    PhoneChampionAssignment[] @relation("PhoneChampionAssigner")
 }
 
-model Issue {
-  id             String        @id @default(uuid()) @db.Uuid
-  code           String        @unique
-  title          String        @db.VarChar(200)
-  description    String        @db.VarChar(5000)
-  category       IssueCategory @default(OTHER)
-  priority       IssuePriority @default(NORMAL)
-  status         IssueStatus   @default(NEW)
-  network        VisitNetwork  @default(IREMBO)
-  reporterId     String        @db.Uuid
-  reporter       User          @relation("IssueReporter", fields: [reporterId], references: [id], onDelete: Restrict)
-  assignedToId   String?       @db.Uuid
-  assignedTo     User?         @relation("IssueAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
-  agentName      String        @default("") @db.VarChar(200)
-  agentPhone     String        @default("") @db.VarChar(32)
-  agentCode      String        @default("") @db.VarChar(80)
-  province       String        @default("") @db.VarChar(80)
-  district       String        @default("") @db.VarChar(80)
-  sector         String        @default("") @db.VarChar(80)
-  cell           String        @default("") @db.VarChar(80)
-  village        String        @default("") @db.VarChar(80)
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-  resolvedAt     DateTime?
-  closedAt       DateTime?
-  comments       IssueComment[]
-
-  @@index([reporterId, updatedAt])
-  @@index([assignedToId, status, updatedAt])
-  @@index([status, updatedAt])
-}
-
-model IssueComment {
-  id             String       @id @default(uuid()) @db.Uuid
-  issueId        String       @db.Uuid
-  issue          Issue        @relation(fields: [issueId], references: [id], onDelete: Cascade)
-  authorId       String?      @db.Uuid
-  author         User?        @relation("IssueCommentAuthor", fields: [authorId], references: [id], onDelete: SetNull)
-  body           String       @default("") @db.VarChar(5000)
-  statusFrom     IssueStatus?
-  statusTo       IssueStatus?
-  assignedToId   String?      @db.Uuid
-  assignedTo     User?        @relation("IssueCommentAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
-  createdAt      DateTime     @default(now())
-
-  @@index([issueId, createdAt])
-}
-
 model Territory {
-  id                     String                   @id @default(uuid()) @db.Uuid
-  name                   String
-  type                   TerritoryType
-  parentId               String?                  @db.Uuid
-  parent                 Territory?               @relation("TerritoryHierarchy", fields: [parentId], references: [id])
-  children               Territory[]              @relation("TerritoryHierarchy")
-  code                   String                   @unique
-  isActive               Boolean                  @default(true)
-  createdAt              DateTime                 @default(now())
-  updatedAt              DateTime                 @updatedAt
-  tcAssignments          TcTerritoryAssignment[]
-  agentsDistrict         Agent[]                  @relation("AgentTerritory")
-  agentsSector           Agent[]                  @relation("AgentSector")
-  agentsCell             Agent[]                  @relation("AgentCell")
-  agentsVillage          Agent[]                  @relation("AgentVillage")
-  transfersFrom          AgentTransfer[]          @relation("AgentTransferFromTerritory")
-  transfersTo            AgentTransfer[]          @relation("AgentTransferToTerritory")
-  relocationRequestsFrom AgentRelocationRequest[] @relation("RelocationFromTerritory")
-  relocationRequestsTo   AgentRelocationRequest[] @relation("RelocationToTerritory")
-  visits                 Visit[]                  @relation("VisitTerritory")
-  visitPlans             VisitPlan[]              @relation("VisitPlanTerritory")
-  moolaLocations         MoolaAgentLocation[]     @relation("MoolaLocationTerritory")
-  moolaLocationsSector   MoolaAgentLocation[]     @relation("MoolaLocationSector")
-  moolaLocationsCell     MoolaAgentLocation[]     @relation("MoolaLocationCell")
-  moolaLocationsVillage  MoolaAgentLocation[]     @relation("MoolaLocationVillage")
-  moolaRelocationsFrom   MoolaRelocationRequest[] @relation("MoolaRelocationFromTerritory")
-  moolaRelocationsTo     MoolaRelocationRequest[] @relation("MoolaRelocationToTerritory")
-  moolaTransfersFrom     MoolaAgentTransfer[]     @relation("MoolaTransferFromTerritory")
-  moolaTransfersTo       MoolaAgentTransfer[]     @relation("MoolaTransferToTerritory")
-
-
-
+  id                       String                    @id @default(uuid()) @db.Uuid
+  name                     String
+  type                     TerritoryType
+  parentId                 String?                   @db.Uuid
+  parent                   Territory?                @relation("TerritoryHierarchy", fields: [parentId], references: [id])
+  children                 Territory[]               @relation("TerritoryHierarchy")
+  code                     String                    @unique
+  isActive                 Boolean                   @default(true)
+  createdAt                DateTime                  @default(now())
+  updatedAt                DateTime                  @updatedAt
+  tcAssignments            TcTerritoryAssignment[]
+  agentsDistrict           Agent[]                   @relation("AgentTerritory")
+  agentsSector             Agent[]                   @relation("AgentSector")
+  agentsCell               Agent[]                   @relation("AgentCell")
+  agentsVillage            Agent[]                   @relation("AgentVillage")
+  transfersFrom            AgentTransfer[]           @relation("AgentTransferFromTerritory")
+  transfersTo              AgentTransfer[]           @relation("AgentTransferToTerritory")
+  relocationRequestsFrom   AgentRelocationRequest[]  @relation("RelocationFromTerritory")
+  relocationRequestsTo     AgentRelocationRequest[]  @relation("RelocationToTerritory")
+  visits                   Visit[]                   @relation("VisitTerritory")
+  visitPlans               VisitPlan[]               @relation("VisitPlanTerritory")
+  moolaLocations           MoolaAgentLocation[]      @relation("MoolaLocationTerritory")
+  moolaLocationsSector     MoolaAgentLocation[]      @relation("MoolaLocationSector")
+  moolaLocationsCell       MoolaAgentLocation[]      @relation("MoolaLocationCell")
+  moolaLocationsVillage    MoolaAgentLocation[]      @relation("MoolaLocationVillage")
+  moolaRelocationsFrom     MoolaRelocationRequest[]  @relation("MoolaRelocationFromTerritory")
+  moolaRelocationsTo       MoolaRelocationRequest[]  @relation("MoolaRelocationToTerritory")
+  moolaTransfersFrom       MoolaAgentTransfer[]      @relation("MoolaTransferFromTerritory")
+  moolaTransfersTo         MoolaAgentTransfer[]      @relation("MoolaTransferToTerritory")
   phoneChampionAssignments PhoneChampionAssignment[]
 
   @@index([type, parentId])
@@ -345,8 +269,7 @@ model Agent {
   transfers                    AgentTransfer[]
   relocationRequests           AgentRelocationRequest[]
   movementNotices              AgentMovementNotice[]
-
-  phonesHeld                     Phone[]                  @relation("PhoneAgentHolder")
+  phonesHeld                   Phone[]                  @relation("PhoneAgentHolder")
   phoneTransfersReceived       PhoneTransfer[]          @relation("PhoneTransferAgentRecipient")
   phoneMovementsFrom           PhoneMovement[]          @relation("PhoneMovementFromAgent")
   phoneMovementsTo             PhoneMovement[]          @relation("PhoneMovementToAgent")
@@ -479,33 +402,33 @@ model Visit {
 // This is a field-location overlay keyed to the upstream DDIN ID. It does not
 // copy or replace Moola Plus agent records in the local Agent table.
 model MoolaAgentLocation {
-  externalAgentId         String                   @id
-  agentName               String
-  loginName               String
-  territoryId             String                   @db.Uuid
-  territory               Territory                @relation("MoolaLocationTerritory", fields: [territoryId], references: [id])
-  sectorId                String?                  @db.Uuid
-  sector                  Territory?               @relation("MoolaLocationSector", fields: [sectorId], references: [id], onDelete: SetNull)
-  cellId                  String?                  @db.Uuid
-  cell                    Territory?               @relation("MoolaLocationCell", fields: [cellId], references: [id], onDelete: SetNull)
-  villageId               String?                  @db.Uuid
-  village                 Territory?               @relation("MoolaLocationVillage", fields: [villageId], references: [id], onDelete: SetNull)
-  sectorName              String?
-  cellName                String?
-  villageName             String?
-  venue                   String?                  @db.VarChar(200)
-  latitude                Float?
-  longitude               Float?
-  accuracy                Float?
-  locationVerified        Boolean                  @default(false)
-  isOnHold                Boolean                  @default(false)
-  firstLocationCapturedAt DateTime?
-  firstVisitCompletedAt   DateTime?
+  externalAgentId              String                   @id
+  agentName                    String
+  loginName                    String
+  territoryId                  String                   @db.Uuid
+  territory                    Territory                @relation("MoolaLocationTerritory", fields: [territoryId], references: [id])
+  sectorId                     String?                  @db.Uuid
+  sector                       Territory?               @relation("MoolaLocationSector", fields: [sectorId], references: [id], onDelete: SetNull)
+  cellId                       String?                  @db.Uuid
+  cell                         Territory?               @relation("MoolaLocationCell", fields: [cellId], references: [id], onDelete: SetNull)
+  villageId                    String?                  @db.Uuid
+  village                      Territory?               @relation("MoolaLocationVillage", fields: [villageId], references: [id], onDelete: SetNull)
+  sectorName                   String?
+  cellName                     String?
+  villageName                  String?
+  venue                        String?                  @db.VarChar(200)
+  latitude                     Float?
+  longitude                    Float?
+  accuracy                     Float?
+  locationVerified             Boolean                  @default(false)
+  isOnHold                     Boolean                  @default(false)
+  firstLocationCapturedAt      DateTime?
+  firstVisitCompletedAt        DateTime?
   tcLocationDetailsCompletedAt DateTime?
-  updatedById             String                   @db.Uuid
-  updatedAt               DateTime                 @updatedAt
-  createdAt               DateTime                 @default(now())
-  relocationRequests      MoolaRelocationRequest[]
+  updatedById                  String                   @db.Uuid
+  updatedAt                    DateTime                 @updatedAt
+  createdAt                    DateTime                 @default(now())
+  relocationRequests           MoolaRelocationRequest[]
 
   @@index([territoryId, locationVerified])
 }
@@ -630,9 +553,9 @@ model VisitPlan {
 }
 
 model FieldOperationsSettings {
-  id            Int      @id @default(1)
+  id             Int      @id @default(1)
   fieldStartDate DateTime @db.Date
-  updatedAt     DateTime @updatedAt
+  updatedAt      DateTime @updatedAt
 }
 
 model FieldWorkdayFollowUp {
@@ -728,6 +651,30 @@ model PhoneModel {
   @@index([isActive, brand, name])
 }
 
+// Moola Plus agents live in the DDIN roster service rather than the local
+// Irembo Agent table. Keep the roster identity used by phone stock here.
+model PhoneMoolaAgent {
+  externalAgentId   String           @id @db.VarChar(180)
+  name              String           @db.VarChar(200)
+  loginName         String           @db.VarChar(180)
+  phoneNumber       String?          @db.VarChar(60)
+  province          String?          @db.VarChar(120)
+  district          String?          @db.VarChar(120)
+  sector            String?          @db.VarChar(120)
+  isOnHold          Boolean          @default(false)
+  rosterUpdatedAt   DateTime         @default(now())
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  phonesHeld        Phone[]          @relation("PhoneMoolaAgentHolder")
+  transfersReceived PhoneTransfer[]  @relation("PhoneTransferMoolaAgentRecipient")
+  movementsFrom     PhoneMovement[]  @relation("PhoneMovementFromMoolaAgent")
+  movementsTo       PhoneMovement[]  @relation("PhoneMovementToMoolaAgent")
+  salesAsAgent      PhoneSaleEvent[] @relation("PhoneSaleMoolaAgentSeller")
+
+  @@index([district, sector])
+  @@index([loginName])
+}
+
 model PhoneReceipt {
   id           String   @id @default(uuid()) @db.Uuid
   supplier     String   @db.VarChar(180)
@@ -744,59 +691,66 @@ model PhoneReceipt {
 }
 
 model Phone {
-  id                String              @id @default(uuid()) @db.Uuid
-  modelId           String              @db.Uuid
-  model             PhoneModel          @relation(fields: [modelId], references: [id], onDelete: Restrict)
-  receiptId         String              @db.Uuid
-  receipt           PhoneReceipt        @relation(fields: [receiptId], references: [id], onDelete: Restrict)
-  serialNumber      String?             @unique @db.VarChar(120)
-  imei              String?             @unique @db.VarChar(30)
-  imei2             String?             @unique @db.VarChar(30)
-  status            PhoneStockStatus    @default(AVAILABLE)
-  holderUserId      String?             @db.Uuid
-  holderUser        User?               @relation("PhoneUserHolder", fields: [holderUserId], references: [id], onDelete: Restrict)
-  holderAgentId     String?             @db.Uuid
-  holderAgent       Agent?              @relation("PhoneAgentHolder", fields: [holderAgentId], references: [id], onDelete: Restrict)
-  pendingTransferId String?             @db.Uuid
-  pendingTransfer   PhoneTransfer?      @relation("PhoneTransferReservation", fields: [pendingTransferId], references: [id], onDelete: SetNull)
-  notes             String?             @db.VarChar(1000)
-  receivedAt        DateTime            @default(now())
-  createdAt         DateTime            @default(now())
-  updatedAt         DateTime            @updatedAt
-  transferItems     PhoneTransferItem[]
-  movements         PhoneMovement[]
-  saleEvents        PhoneSaleEvent[]
+  id                 String                  @id @default(uuid()) @db.Uuid
+  modelId            String                  @db.Uuid
+  model              PhoneModel              @relation(fields: [modelId], references: [id], onDelete: Restrict)
+  receiptId          String                  @db.Uuid
+  receipt            PhoneReceipt            @relation(fields: [receiptId], references: [id], onDelete: Restrict)
+  serialNumber       String?                 @unique @db.VarChar(120)
+  imei               String?                 @unique @db.VarChar(30)
+  imei2              String?                 @unique @db.VarChar(30)
+  status             PhoneStockStatus        @default(AVAILABLE)
+  holderUserId       String?                 @db.Uuid
+  holderUser         User?                   @relation("PhoneUserHolder", fields: [holderUserId], references: [id], onDelete: Restrict)
+  holderAgentId      String?                 @db.Uuid
+  holderAgent        Agent?                  @relation("PhoneAgentHolder", fields: [holderAgentId], references: [id], onDelete: Restrict)
+  holderMoolaAgentId String?
+  holderMoolaAgent   PhoneMoolaAgent?        @relation("PhoneMoolaAgentHolder", fields: [holderMoolaAgentId], references: [externalAgentId], onDelete: Restrict)
+  pendingTransferId  String?                 @db.Uuid
+  pendingTransfer    PhoneTransfer?          @relation("PhoneTransferReservation", fields: [pendingTransferId], references: [id], onDelete: SetNull)
+  notes              String?                 @db.VarChar(1000)
+  receivedAt         DateTime                @default(now())
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+  transferItems      PhoneTransferItem[]
+  movements          PhoneMovement[]
+  saleEvents         PhoneSaleEvent[]
+  saleNotifications  PhoneSaleNotification[]
 
   @@index([modelId, status])
   @@index([holderUserId, status])
   @@index([holderAgentId, status])
+  @@index([holderMoolaAgentId, status])
   @@index([pendingTransferId])
   @@index([receivedAt])
 }
 
 model PhoneTransfer {
-  id               String              @id @default(uuid()) @db.Uuid
-  status           PhoneTransferStatus @default(PENDING)
-  senderUserId     String?             @db.Uuid
-  senderUser       User?               @relation("PhoneTransferSender", fields: [senderUserId], references: [id], onDelete: Restrict)
-  recipientUserId  String?             @db.Uuid
-  recipientUser    User?               @relation("PhoneTransferUserRecipient", fields: [recipientUserId], references: [id], onDelete: Restrict)
-  recipientAgentId String?             @db.Uuid
-  recipientAgent   Agent?              @relation("PhoneTransferAgentRecipient", fields: [recipientAgentId], references: [id], onDelete: Restrict)
-  requestedById    String              @db.Uuid
-  requestedBy      User                @relation("PhoneTransferRequester", fields: [requestedById], references: [id], onDelete: Restrict)
-  reviewedById     String?             @db.Uuid
-  reviewedBy       User?               @relation("PhoneTransferReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
-  reason           String?             @db.VarChar(1000)
-  requestedAt      DateTime            @default(now())
-  reviewedAt       DateTime?
-  reviewNote       String?             @db.VarChar(1000)
-  items            PhoneTransferItem[]
-  pendingPhones    Phone[]             @relation("PhoneTransferReservation")
-  movements        PhoneMovement[]
+  id                    String              @id @default(uuid()) @db.Uuid
+  status                PhoneTransferStatus @default(PENDING)
+  senderUserId          String?             @db.Uuid
+  senderUser            User?               @relation("PhoneTransferSender", fields: [senderUserId], references: [id], onDelete: Restrict)
+  recipientUserId       String?             @db.Uuid
+  recipientUser         User?               @relation("PhoneTransferUserRecipient", fields: [recipientUserId], references: [id], onDelete: Restrict)
+  recipientAgentId      String?             @db.Uuid
+  recipientAgent        Agent?              @relation("PhoneTransferAgentRecipient", fields: [recipientAgentId], references: [id], onDelete: Restrict)
+  recipientMoolaAgentId String?
+  recipientMoolaAgent   PhoneMoolaAgent?    @relation("PhoneTransferMoolaAgentRecipient", fields: [recipientMoolaAgentId], references: [externalAgentId], onDelete: Restrict)
+  requestedById         String              @db.Uuid
+  requestedBy           User                @relation("PhoneTransferRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  reviewedById          String?             @db.Uuid
+  reviewedBy            User?               @relation("PhoneTransferReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+  reason                String?             @db.VarChar(1000)
+  requestedAt           DateTime            @default(now())
+  reviewedAt            DateTime?
+  reviewNote            String?             @db.VarChar(1000)
+  items                 PhoneTransferItem[]
+  pendingPhones         Phone[]             @relation("PhoneTransferReservation")
+  movements             PhoneMovement[]
 
   @@index([status, requestedAt])
   @@index([recipientUserId, status, requestedAt])
+  @@index([recipientMoolaAgentId, status, requestedAt])
   @@index([requestedById, requestedAt])
 }
 
@@ -813,47 +767,88 @@ model PhoneTransferItem {
 }
 
 model PhoneMovement {
-  id             String           @id @default(uuid()) @db.Uuid
-  phoneId        String           @db.Uuid
-  phone          Phone            @relation(fields: [phoneId], references: [id], onDelete: Restrict)
-  action         String           @db.VarChar(60)
-  fromUserId     String?          @db.Uuid
-  fromUser       User?            @relation("PhoneMovementFromUser", fields: [fromUserId], references: [id], onDelete: Restrict)
-  fromAgentId    String?          @db.Uuid
-  fromAgent      Agent?           @relation("PhoneMovementFromAgent", fields: [fromAgentId], references: [id], onDelete: Restrict)
-  toUserId       String?          @db.Uuid
-  toUser         User?            @relation("PhoneMovementToUser", fields: [toUserId], references: [id], onDelete: Restrict)
-  toAgentId      String?          @db.Uuid
-  toAgent        Agent?           @relation("PhoneMovementToAgent", fields: [toAgentId], references: [id], onDelete: Restrict)
-  transferId     String?          @db.Uuid
-  transfer       PhoneTransfer?   @relation(fields: [transferId], references: [id], onDelete: Restrict)
-  actorId        String?          @db.Uuid
-  actor          User?            @relation("PhoneMovementActor", fields: [actorId], references: [id], onDelete: Restrict)
-  previousStatus PhoneStockStatus
-  newStatus      PhoneStockStatus
-  notes          String?          @db.VarChar(1000)
-  createdAt      DateTime         @default(now())
+  id               String           @id @default(uuid()) @db.Uuid
+  phoneId          String           @db.Uuid
+  phone            Phone            @relation(fields: [phoneId], references: [id], onDelete: Restrict)
+  action           String           @db.VarChar(60)
+  fromUserId       String?          @db.Uuid
+  fromUser         User?            @relation("PhoneMovementFromUser", fields: [fromUserId], references: [id], onDelete: Restrict)
+  fromAgentId      String?          @db.Uuid
+  fromAgent        Agent?           @relation("PhoneMovementFromAgent", fields: [fromAgentId], references: [id], onDelete: Restrict)
+  fromMoolaAgentId String?
+  fromMoolaAgent   PhoneMoolaAgent? @relation("PhoneMovementFromMoolaAgent", fields: [fromMoolaAgentId], references: [externalAgentId], onDelete: Restrict)
+  toUserId         String?          @db.Uuid
+  toUser           User?            @relation("PhoneMovementToUser", fields: [toUserId], references: [id], onDelete: Restrict)
+  toAgentId        String?          @db.Uuid
+  toAgent          Agent?           @relation("PhoneMovementToAgent", fields: [toAgentId], references: [id], onDelete: Restrict)
+  toMoolaAgentId   String?
+  toMoolaAgent     PhoneMoolaAgent? @relation("PhoneMovementToMoolaAgent", fields: [toMoolaAgentId], references: [externalAgentId], onDelete: Restrict)
+  transferId       String?          @db.Uuid
+  transfer         PhoneTransfer?   @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  actorId          String?          @db.Uuid
+  actor            User?            @relation("PhoneMovementActor", fields: [actorId], references: [id], onDelete: Restrict)
+  previousStatus   PhoneStockStatus
+  newStatus        PhoneStockStatus
+  notes            String?          @db.VarChar(1000)
+  createdAt        DateTime         @default(now())
 
   @@index([phoneId, createdAt])
   @@index([actorId, createdAt])
 }
 
 model PhoneSaleEvent {
-  id              String   @id @default(uuid()) @db.Uuid
-  externalEventId String   @unique @db.VarChar(180)
-  phoneId         String   @db.Uuid
-  phone           Phone    @relation(fields: [phoneId], references: [id], onDelete: Restrict)
-  sellerUserId    String?  @db.Uuid
-  sellerUser      User?    @relation("PhoneSaleUserSeller", fields: [sellerUserId], references: [id], onDelete: Restrict)
-  sellerAgentId   String?  @db.Uuid
-  sellerAgent     Agent?   @relation("PhoneSaleAgentSeller", fields: [sellerAgentId], references: [id], onDelete: Restrict)
-  saleReference   String?  @db.VarChar(180)
-  soldAt          DateTime
-  receivedAt      DateTime @default(now())
-  rawPayload      Json?
+  id                 String           @id @default(uuid()) @db.Uuid
+  externalEventId    String           @unique @db.VarChar(180)
+  phoneId            String           @db.Uuid
+  phone              Phone            @relation(fields: [phoneId], references: [id], onDelete: Restrict)
+  sellerUserId       String?          @db.Uuid
+  sellerUser         User?            @relation("PhoneSaleUserSeller", fields: [sellerUserId], references: [id], onDelete: Restrict)
+  sellerAgentId      String?          @db.Uuid
+  sellerAgent        Agent?           @relation("PhoneSaleAgentSeller", fields: [sellerAgentId], references: [id], onDelete: Restrict)
+  sellerMoolaAgentId String?
+  sellerMoolaAgent   PhoneMoolaAgent? @relation("PhoneSaleMoolaAgentSeller", fields: [sellerMoolaAgentId], references: [externalAgentId], onDelete: Restrict)
+  saleReference      String?          @db.VarChar(180)
+  soldAt             DateTime
+  receivedAt         DateTime         @default(now())
+  rawPayload         Json?
 
   @@index([phoneId, soldAt])
   @@index([soldAt])
+}
+
+model PhoneSaleNotification {
+  id                String                      @id @default(uuid()) @db.Uuid
+  notificationId    String                      @db.VarChar(180)
+  attempt           Int
+  agentId           String                      @db.VarChar(180)
+  agentName         String                      @db.VarChar(200)
+  agentUsername     String                      @db.VarChar(180)
+  customerFirstName String                      @db.VarChar(160)
+  customerLastName  String                      @db.VarChar(160)
+  customerMsisdn    String                      @db.VarChar(60)
+  saleId            String                      @db.VarChar(180)
+  onboardDate       DateTime
+  deviceName        String                      @db.VarChar(180)
+  imei              String                      @db.VarChar(30)
+  loanTitle         String                      @db.VarChar(180)
+  downPayment       Decimal                     @db.Decimal(14, 2)
+  loanAmount        Decimal                     @db.Decimal(14, 2)
+  storeName         String                      @db.VarChar(180)
+  storeAddress      String                      @db.VarChar(500)
+  repName           String                      @db.VarChar(200)
+  status            PhoneSaleNotificationStatus @default(RECEIVED)
+  phoneId           String?                     @db.Uuid
+  phone             Phone?                      @relation(fields: [phoneId], references: [id], onDelete: Restrict)
+  errorMessage      String?                     @db.VarChar(1000)
+  rawPayload        Json
+  receivedAt        DateTime                    @default(now())
+  processedAt       DateTime?
+
+  @@unique([notificationId, attempt])
+  @@index([saleId])
+  @@index([agentId, receivedAt])
+  @@index([imei, receivedAt])
+  @@index([status, receivedAt])
 }
 
 model PhoneAuditEvent {

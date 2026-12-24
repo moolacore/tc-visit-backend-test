@@ -3,7 +3,7 @@ const router = express.Router();
 const prisma = require('../utils/prisma');
 const { movementTimestamp, hasAssignedVenue, movementStatusForAgent } = require('../../../shared/agent-movement-status');
 const { authenticateToken, requireRole } = require('../middleware/auth');
-const { coverageState, latestQualifiedVisits, shiftKigaliMonths } = require('../../../shared/visit-coverage');
+const { coverageState, latestQualifiedVisits } = require('../../../shared/visit-coverage');
 const { isTransferRecipientExcluded } = require('../../../shared/transfer-routing');
 
 async function visitScope(user) {
@@ -84,7 +84,6 @@ function locationRosterCsvCell(value) {
   return csvCell(text);
 }
 
-
 const DDIN_REPORTS_BASE_URL = (process.env.DDIN_REPORTS_API_BASE_URL
   || 'https://core-api.ddin.rw/v1/agency/thirdpartyagency/services/reports').replace(/\/$/, '');
 const DDIN_AGENT_LIST_URL = process.env.DDIN_AGENT_LIST_API_URL || `${DDIN_REPORTS_BASE_URL}/agents/list`;
@@ -136,16 +135,11 @@ const numberOrZero = (value) => {
   const number = Number(value);
   return Number.isFinite(number) ? number : 0;
 };
-const IREMBO_ACTIVITY_LEVELS = [
+const ACTIVITY_LEVELS = [
   { name: 'Active', minimum: 80, maximum: null, range: '80+ transactions' },
   { name: 'Transacting', minimum: 30, maximum: 79, range: '30–79 transactions' },
   { name: 'Dormant', minimum: 1, maximum: 29, range: '1–29 transactions' },
   { name: 'Inactive', minimum: 0, maximum: 0, range: '0 transactions' },
-];
-const MOOLA_ACTIVITY_LEVELS = [
-  { name: 'Active', range: 'Transaction in the last 3 months' },
-  { name: 'Dormant', range: 'Transaction older than 3 months' },
-  { name: 'Inactive', range: 'No reported transactions' },
 ];
 
 function pickFeedValue(row, fieldNames) {
@@ -166,7 +160,7 @@ function classifyTransactionActivity(value) {
   return 'Inactive';
 }
 
-function getIremboActivityLevels() { return IREMBO_ACTIVITY_LEVELS.map(({ name, range }) => ({ name, range })); }
+function getIremboActivityLevels() { return ACTIVITY_LEVELS.map(({ name, range }) => ({ name, range })); }
 
 function parseIremboFeedRows(payload) {
   if (payload?.success === false) throw new Error('The Irembo activity feed reported an unsuccessful response.');
@@ -255,7 +249,7 @@ async function fetchIremboActivityData(forceRefresh = false) {
 }
 
 function getIremboActivitySummary(agents, fetchedAt, stale) {
-  const byStatus = Object.fromEntries(IREMBO_ACTIVITY_LEVELS.map(({ name }) => [name, 0]));
+  const byStatus = Object.fromEntries(ACTIVITY_LEVELS.map(({ name }) => [name, 0]));
   const districts = new Map();
   const franchisees = new Map();
   let totalTransactions = 0;
@@ -355,7 +349,7 @@ function filterNetworkAgents(agents, query = {}) {
       return {
         ...agent,
         reportedDepositCount,
-        activityStatus: agent.activityStatus,
+        activityStatus: classifyMoolaActivity(reportedDepositCount),
         hasDeposited: reportedDepositCount > 0,
         totalDeposited: rows.reduce((sum, row) => sum + row.totalDeposited, 0),
         depositActivity: [...byBank.values()],
@@ -502,7 +496,7 @@ async function exportNetworkAgentLocationRosterCsv(res, agents, network) {
       ? (location.locationVerified ? 'Yes' : 'No')
       : '';
     return [
-      location.name || agent.name || agent.loginName || '', location.phoneNumber || agent.phoneNumber || agent.phone || '',
+      agent.name || agent.loginName || '', agent.phoneNumber || agent.phone || '',
       (tcNamesByTerritory.get(territoryId) || []).join('; '), province, district,
       sector, cell, village, venue, hasFieldRecordLocation ? location.address || '' : '',
       hasFieldRecordLocation && location.latitude != null ? location.latitude : '',
@@ -544,13 +538,12 @@ async function filterMoolaAgentsByAreaIds(agents, query = {}) {
   });
 }
 
-function classifyMoolaActivity(depositCount, lastTransactionDate, today = kigaliDateKey()) {
+function classifyMoolaActivity(depositCount) {
   const count = numberOrZero(depositCount);
-  if (count <= 0) return 'Inactive';
-  const lastDate = String(lastTransactionDate || '').slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(lastDate)) return 'Dormant';
-  const cutoff = kigaliDateKey(shiftKigaliMonths(new Date(), -3));
-  return lastDate >= cutoff && lastDate <= today ? 'Active' : 'Dormant';
+  if (count >= 80) return 'Active';
+  if (count >= 30) return 'Transacting';
+  if (count >= 1) return 'Dormant';
+  return 'Inactive';
 }
 
 async function getDdinRows(url, headers) {
@@ -586,9 +579,8 @@ async function fetchDdinAgentData(forceRefresh = false) {
         const current = depositsByLogin.get(key) || { depositCount: 0, totalDeposited: 0, activity: new Map(), datedActivity: [] };
         const depositCount = numberOrZero(deposit?.countDeposit);
         const totalAmount = numberOrZero(deposit?.totalAmount);
-        const rawDate = deposit?.transactionDate || deposit?.depositDate || deposit?.date || deposit?.createdAt;
-        const parsedDate = rawDate ? new Date(rawDate) : null;
-        const date = parsedDate && !Number.isNaN(parsedDate.getTime()) ? kigaliDateKey(parsedDate) : null;
+        const rawDate = deposit?.transactionDate || deposit?.depositDate || deposit?.date || deposit?.createdAt || deposit?.reportDate;
+        const date = rawDate && !Number.isNaN(new Date(rawDate).getTime()) ? new Date(rawDate).toISOString().slice(0, 10) : null;
         current.depositCount += depositCount;
         current.totalDeposited += totalAmount;
         const bankUsed = String(deposit?.bankUsed || 'Other').trim() || 'Other';
@@ -596,7 +588,7 @@ async function fetchDdinAgentData(forceRefresh = false) {
         bankRow.depositCount += depositCount;
         bankRow.totalDeposited += totalAmount;
         current.activity.set(bankUsed, bankRow);
-        if (date && depositCount > 0) current.datedActivity.push({ date, bankUsed, depositCount, totalDeposited: totalAmount });
+        if (date) current.datedActivity.push({ date, bankUsed, depositCount, totalDeposited: totalAmount });
         depositsByLogin.set(key, current);
       }
 
@@ -604,7 +596,6 @@ async function fetchDdinAgentData(forceRefresh = false) {
         const loginName = String(row?.loginName || '').trim();
         const deposit = depositsByLogin.get(loginName.toLocaleLowerCase()) || { depositCount: 0, totalDeposited: 0, activity: new Map(), datedActivity: [] };
         const depositCount = Math.max(0, Math.trunc(deposit.depositCount));
-        const lastTransactionDate = deposit.datedActivity.reduce((latest, item) => item.date > latest ? item.date : latest, '');
         return {
           id: String(row?.id ?? loginName),
           loginName,
@@ -621,8 +612,7 @@ async function fetchDdinAgentData(forceRefresh = false) {
           gender: String(row?.gender || ''),
           registrationDate: row?.registrationDate || null,
           reportedDepositCount: depositCount,
-          lastTransactionDate: lastTransactionDate || null,
-          activityStatus: classifyMoolaActivity(depositCount, lastTransactionDate),
+          activityStatus: classifyMoolaActivity(depositCount),
           hasDeposited: depositCount > 0,
           totalDeposited: deposit.totalDeposited,
           depositActivity: [...deposit.activity.values()],
@@ -736,11 +726,7 @@ async function enrichIremboTerritories(agents) {
       localAgentId: local.id,
       localTerritoryId: local.territoryId,
       venue: local.venue || '',
-      name: local.name || agent.name,
-      phoneNumber: local.phoneNumber || agent.phoneNumber,
       fieldLocation: {
-        name: local.name || '',
-        phoneNumber: local.phoneNumber || '',
         territoryId: local.territoryId,
         province: local.territory?.parent?.name || '',
         district: local.territory?.name || '',
@@ -764,6 +750,7 @@ async function enrichIremboTerritories(agents) {
     };
   });
 }
+
 async function withMoolaFieldLocations(agents, districtScope, hideOnHold = false) {
   const ids = agents.map(({ id }) => id).filter(Boolean);
   if (!ids.length) return [];
@@ -771,7 +758,7 @@ async function withMoolaFieldLocations(agents, districtScope, hideOnHold = false
     prisma.moolaAgentLocation.findMany({
       where: { externalAgentId: { in: ids } },
       include: {
-        territory: { select: { id: true, name: true, parent: { select: { name: true } } } },
+        territory: { select: { id: true, name: true } },
         relocationRequests: { where: { status: 'PENDING' }, take: 1, include: { toTerritory: { select: { id: true, name: true } } } },
       },
     }),
@@ -792,9 +779,7 @@ async function withMoolaFieldLocations(agents, districtScope, hideOnHold = false
       cell: location.cellName || agent.cell || '',
       village: location.villageName || agent.village || '',
       fieldLocation: {
-        name: location.agentName || agent.name || '',
         territoryId: location.territoryId,
-        province: location.territory?.parent?.name || agent.province || '',
         sectorId: location.sectorId,
         cellId: location.cellId,
         villageId: location.villageId,
@@ -819,7 +804,7 @@ async function withMoolaFieldLocations(agents, districtScope, hideOnHold = false
 }
 
 function getMoolaAnalytics(agents, fetchedAt, stale, canSeeMoney, balanceRows = []) {
-  const byStatus = Object.fromEntries(MOOLA_ACTIVITY_LEVELS.map(({ name }) => [name, 0]));
+  const byStatus = Object.fromEntries(ACTIVITY_LEVELS.map(({ name }) => [name, 0]));
   const districts = new Map();
   const categories = new Map();
   const registrationMonths = new Map();
@@ -855,7 +840,7 @@ function getMoolaAnalytics(agents, fetchedAt, stale, canSeeMoney, balanceRows = 
   return {
     totalAgents: agents.length,
     byStatus,
-    activityLevels: MOOLA_ACTIVITY_LEVELS,
+    activityLevels: ACTIVITY_LEVELS,
     reportedDepositCount,
     depositingAgents: depositors,
     agentsWithoutDeposits: Math.max(0, agents.length - depositors),
@@ -1506,6 +1491,67 @@ router.get('/moola-plus/agents', authenticateToken, requireRole('ADMIN', 'MANAGE
   }
 });
 
+// Small, money-free roster endpoint used by Phone Distribution. Moola Plus
+// agents are upstream records, so this route is the source of truth for who
+// can receive phone stock. Phone Champions are limited to their assigned
+// sector and TCs to their assigned districts.
+router.get('/moola-plus/phone-agents', authenticateToken, requireRole('ADMIN', 'TC', 'PHONE_CHAMPION'), async (req, res) => {
+  try {
+    const [registry, districts, assignment] = await Promise.all([
+      fetchDdinAgentData(),
+      req.user.role === 'PHONE_CHAMPION' ? Promise.resolve(null) : allowedNetworkDistricts(req.user),
+      req.user.role === 'PHONE_CHAMPION'
+        ? prisma.phoneChampionAssignment.findFirst({
+          where: { championId: req.user.id, isActive: true },
+          select: { territory: { select: { id: true, name: true, type: true, parent: { select: { id: true, name: true, type: true } } } } },
+        })
+        : Promise.resolve(null),
+    ]);
+    if (req.user.role === 'PHONE_CHAMPION' && !assignment) return res.status(403).json({ error: 'This Champion has no active phone distribution assignment.' });
+
+    let agents = await withMoolaFieldLocations(registry.agents, districts, req.user.role === 'TC');
+    if (assignment) {
+      const assignedSector = normalizedFilter(assignment.territory?.name);
+      const assignedDistrict = normalizedFilter(assignment.territory?.parent?.name);
+      agents = agents.filter((agent) => normalizedFilter(agent.fieldLocation?.sector || agent.sector) === assignedSector
+        && normalizedFilter(agent.fieldLocation?.district || agent.district) === assignedDistrict
+        && !agent.fieldLocation?.isOnHold
+        && agent.pendingTransfer?.status !== 'ON_HOLD');
+    } else {
+      agents = agents.filter((agent) => !agent.fieldLocation?.isOnHold && agent.pendingTransfer?.status !== 'ON_HOLD');
+    }
+
+    const search = String(req.query.search || '').trim().toLocaleLowerCase();
+    const requestedAgentIds = new Set(String(req.query.agentIds || '').split(',').map((id) => id.trim()).filter(Boolean));
+    if (requestedAgentIds.size) agents = agents.filter((agent) => requestedAgentIds.has(String(agent.id)));
+    if (search) agents = agents.filter((agent) => [agent.id, agent.name, agent.loginName, agent.phone, agent.district, agent.sector]
+      .some((value) => String(value || '').toLocaleLowerCase().includes(search)));
+
+    agents.sort((left, right) => String(left.name || left.loginName).localeCompare(String(right.name || right.loginName)));
+    const requestedPage = Number.parseInt(req.query.page, 10);
+    const requestedLimit = Number.parseInt(req.query.limit, 10);
+    const limit = Number.isSafeInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 100) : 25;
+    const pages = Math.ceil(agents.length / limit);
+    const page = Math.min(Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1, Math.max(pages, 1));
+    const data = agents.slice((page - 1) * limit, page * limit).map((agent) => ({
+      id: String(agent.id),
+      name: String(agent.name || agent.loginName || 'Moola Plus agent'),
+      loginName: String(agent.loginName || ''),
+      phoneNumber: String(agent.phone || ''),
+      province: String(agent.province || ''),
+      district: String(agent.fieldLocation?.district || agent.district || ''),
+      sector: String(agent.fieldLocation?.sector || agent.sector || ''),
+      isOnHold: Boolean(agent.fieldLocation?.isOnHold || agent.pendingTransfer?.status === 'ON_HOLD'),
+      activityStatus: String(agent.activityStatus || ''),
+    }));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ data, total: agents.length, page, limit, pages, fetchedAt: registry.fetchedAt, stale: registry.stale });
+  } catch (error) {
+    console.error('Moola Plus phone roster error:', error.name || 'Error');
+    res.status(502).json({ error: 'Could not load eligible Moola Plus agents.' });
+  }
+});
+
 router.get('/irembo/agents', authenticateToken, requireRole('ADMIN', 'MANAGER', 'TC', 'CHAMPION'), async (req, res) => {
   try {
     const [feed, districts] = await Promise.all([fetchIremboActivityData(), allowedNetworkDistricts(req.user)]);
@@ -2146,23 +2192,23 @@ router.get('/movements', authenticateToken, requireRole('ADMIN'), async (req, re
       meta: { total: filteredRows.length, page, limit, pages: requestedPageCount },
       summary: {
         transferRequests,
-                                transfersAccepted,
+        transfersAccepted,
         transfersCompleted,
         transfersAwaitingReview,
         transferAcceptanceRate: transferRequests ? Number((transfersAccepted / transferRequests * 100).toFixed(1)) : 0,
         transferCompletionRate: transfersAccepted ? Number((transfersCompleted / transfersAccepted * 100).toFixed(1)) : 0,
         relocationRequests: relocationRequestCount,
         relocationsIncludingVenueAssignments: tcRelocationRows.length,
-                                venueAssignments: venueAssignmentCount,
+        venueAssignments: venueAssignmentCount,
         relocationsApproved,
         relocationsRejected,
         relocationsAwaitingReview: tcRelocationRows.filter((event) => event.status === 'PENDING').length,
         relocationApprovalRate: reviewedRelocations.length ? Number((relocationsApproved / reviewedRelocations.length * 100).toFixed(1)) : 0,
         tcRelocations: tcRelocationRows.length,
         adminRelocations: adminRelocationRows.length,
-                totalRelocations: tcRelocationRows.length + adminRelocationRows.length,
+        totalRelocations: tcRelocationRows.length + adminRelocationRows.length,
         totalMovements: filteredRows.length,
-              },
+      },
       progress: progressByTc,
       events: filteredRows.slice((page - 1) * limit, page * limit),
     });
@@ -2467,6 +2513,8 @@ router.getIremboPlanningAgents = async (user, { includeInactive = false, allowLo
     feed = await fetchIremboActivityData();
   } catch (error) {
     if (!allowLocalFallback) throw error;
+    // Only the admin follow-up inbox opts into this fallback. Other reports keep
+    // using the same external roster as before so their territory totals do not shift.
     return getLocalIremboPlanningAgents(user);
   }
   const districts = await allowedNetworkDistricts(user);

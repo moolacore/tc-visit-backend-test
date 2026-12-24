@@ -46,7 +46,6 @@ services:
       DATABASE_URL: ${DATABASE_URL}
       JWT_SECRET: ${JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
-      TC_INITIAL_PASSWORD: ${TC_INITIAL_PASSWORD:-}
       PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY}
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:-https://visit.moolacore.com}
       SMTP_HOST: ${SMTP_HOST:-}
@@ -151,6 +150,7 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL}
       JWT_SECRET: ${JWT_SECRET}
+      REPORTS_SERVICE_URL: http://reports-service:3004
       PHONE_AGENT_ALLOCATION_LIMIT: ${PHONE_AGENT_ALLOCATION_LIMIT:-3}
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:-https://visit.moolacore.com}
       SMTP_HOST: ${SMTP_HOST:-}
